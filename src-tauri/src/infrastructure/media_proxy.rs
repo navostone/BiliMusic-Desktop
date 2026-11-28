@@ -205,11 +205,17 @@ impl MediaProxy {
         let Some(audio) = cached else {
             return Ok(false);
         };
+        // MediaPlayer 在 notify() prepared 之前最多会读到第 11 块（约 3 MB），
+        // 只预热第 0 块会让 idx>=6 的块继续走网络（250–800 ms/块），
+        // 正好凑出无损档切歌那 1–2 秒静默。这里预热前 16 块（4 MB）留出余量。
+        const PREFETCH_BLOCKS: u64 = 16; // 4 MB
         let work = async {
-            audio
-                .block(&self.state, 0)
-                .await
-                .map_err(|_| "起播缓存暂不可用")?;
+            for index in 0..PREFETCH_BLOCKS {
+                audio
+                    .block(&self.state, index)
+                    .await
+                    .map_err(|_| "起播缓存暂不可用")?;
+            }
             let total = audio.total.load(std::sync::atomic::Ordering::Relaxed);
             if total > CHUNK_SIZE {
                 audio
@@ -219,9 +225,11 @@ impl MediaProxy {
             }
             Ok(true)
         };
-        tokio::time::timeout(Duration::from_secs(6), work)
-            .await
-            .map_err(|_| "起播缓存预热超时".to_owned())?
+        match tokio::time::timeout(Duration::from_secs(20), work).await {
+            Ok(result) => result,
+            // 预热是 best-effort（前端 fire-and-forget），超时不该打断播放。
+            Err(_) => Ok(true),
+        }
     }
     async fn local_url(&self, id: &str) -> String {
         let server = self.server.lock().await;

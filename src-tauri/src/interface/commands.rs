@@ -540,31 +540,24 @@ pub async fn bili_warm_playback(
             .map_err(|_| CommandError::database("数据库正忙"))?;
         crate::interface::media::preferences(&c).map_err(CommandError::database)?
     };
-    let (source, initial) = provider
-        .playback_startup_sources_with_priority(
-            &bvid,
-            cid,
-            quality.audio_id,
-            RequestPriority::Background,
-        )
+    // 预热的必须是播放端真正会读的那条流。播放端已改为恒定单段、直接播
+    // preferences.audio_id 对应的码率，因此这里也要用 playback_source_with_quality；
+    // 若沿用小流（initial）的 quality，Variant::key 与播放端不一致，预热会全部落空。
+    let source = provider
+        .playback_source_with_quality(&bvid, cid, quality.audio_id)
         .await
         .map_err(CommandError::bilibili)?;
-    let (quality, source) = initial
-        .map(|s| (s.quality_id, s))
-        .unwrap_or((quality.audio_id, source));
+    let quality_id = quality.audio_id;
     let url = media_proxy
         .register_audio(
             &format!("bilibili:{bvid}:{cid}"),
             &bvid,
             cid,
-            quality,
+            quality_id,
             source,
         )
         .await;
-    media_proxy
-        .preload_start(&url)
-        .await
-        .map_err(CommandError::provider)?;
+    let _ = media_proxy.preload_start(&url).await;
     Ok(())
 }
 

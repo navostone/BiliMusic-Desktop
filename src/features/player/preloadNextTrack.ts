@@ -14,7 +14,7 @@ export function startPreloadingNextTrack() {
     if (!active) return
     const { current, queue, status, shuffled, repeatMode, progressSeconds, durationSeconds } = usePlayerStore.getState()
     let next
-    if (!useOfflinePlayback.getState().offline && current && status === 'playing' && durationSeconds > 0 && (progressSeconds >= 3 || durationSeconds - progressSeconds <= 20) && !shuffled && repeatMode !== 'one') {
+    if (!useOfflinePlayback.getState().offline && current && status === 'playing' && durationSeconds > 0 && progressSeconds > 1 && !shuffled && repeatMode !== 'one') {
       const index = queue.findIndex(track => track.id === current.id)
       if (index >= 0) next = queue[index + 1] ?? (repeatMode === 'all' ? queue[0] : undefined)
     }

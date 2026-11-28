@@ -320,41 +320,18 @@ async fn playback_plan(
     let target = media_proxy
         .register_audio(&track_id, &track.bvid, track.cid, quality.audio_id, source)
         .await;
-    if let Some(initial) = initial {
-        let target = media_proxy
-            .platform_upgrade_url(target, track.duration_seconds, &target_codecs)
-            .await;
-        let target = media_proxy.guard_upgrade(&target, target_bandwidth).await;
-        let initial_quality = initial.quality_id;
-        let initial_codecs = initial.codecs.clone();
-        let url = media_proxy
-            .register_audio(
-                &track_id,
-                &track.bvid,
-                track.cid,
-                initial.quality_id,
-                initial,
-            )
-            .await;
-        let url = media_proxy
-            .platform_audio_url(url, track.duration_seconds, &initial_codecs)
-            .await;
-        Ok(PlaybackPlan {
-            upgrade_url: Some(target),
-            requested_quality: Some(quality.audio_id),
-            actual_quality: Some(initial_quality),
-            codec: Some(initial_codecs),
-            ..PlaybackPlan::direct(url, loudness_gain_db, Source::Online)
-        })
-    } else {
-        let target = media_proxy
-            .platform_audio_url(target, track.duration_seconds, &target_codecs)
-            .await;
-        Ok(PlaybackPlan {
-            requested_quality: Some(quality.audio_id),
-            actual_quality: Some(target_quality),
-            codec: Some(target_codecs),
-            ..PlaybackPlan::direct(target, loudness_gain_db, Source::Online)
-        })
-    }
+    // 移动端无损档切歌：两段式（小流秒开 + 后台换大流）需要再建一个播放器、
+    // 反复 seek 对齐、再释放旧实例，实测在主线程造成 2 秒级卡顿（Davey/Skipped frames）。
+    // 这里恒定走单段：一次成型，代价是起播要等首块到达（配合预热可到百毫秒级）。
+    let _ = &initial;
+    let _ = target_bandwidth;
+    let target = media_proxy
+        .platform_audio_url(target, track.duration_seconds, &target_codecs)
+        .await;
+    Ok(PlaybackPlan {
+        requested_quality: Some(quality.audio_id),
+        actual_quality: Some(target_quality),
+        codec: Some(target_codecs),
+        ..PlaybackPlan::direct(target, loudness_gain_db, Source::Online)
+    })
 }
