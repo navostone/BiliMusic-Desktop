@@ -6,14 +6,13 @@ import { startFloatingLyrics } from '../features/lyrics/floatingLyricsRuntime'
 import { startListeningStatistics } from '../features/player/listeningStatistics'
 import { installAccountQueryScope } from '../services/queryKeys'
 import { startCloudSync } from '../features/sync/librarySync'
-import { startUpdateChecks } from '../services/updates'
 import { installLocalPlayback } from './localPlayback'
 
 export function installMainWindowRuntime(client: QueryClient) {
   const stop = [
     installAccountQueryScope(client),
     installLocalPlayback(client),
-    startUpdateChecks(),
+    // 自编译分支：关闭作者版的联网检查更新（避免提示去官方发布页升级）
     startCloudSync(client),
     startAutomaticLyrics(),
     startListeningStatistics(),
