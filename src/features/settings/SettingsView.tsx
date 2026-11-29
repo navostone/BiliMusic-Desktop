@@ -7,8 +7,6 @@ import {useSyncAttention} from '../../services/syncAttention'
 import {TriangleAlert} from 'lucide-react'
 import {ShortcutSettings} from './ShortcutSettings'
 import {FloatingLyricsSettings} from './FloatingLyricsSettings'
-import {DiagnosticsSettings} from './DiagnosticsSettings'
-import {FeedbackSettings} from './FeedbackSettings'
 import {UpdateSettings} from './UpdateSettings'
 import {PlaybackCacheSettings} from './PlaybackCacheSettings'
 import {ResumeSettings} from './ResumeSettings'
@@ -156,8 +154,6 @@ export function SettingsView({embedded = false, onOpenDownloads, onOpenExtension
         <h3 id="settings-about">关于 BiliMusic</h3>
         <div className="settings-group-body">
           <UpdateSettings />
-          <DiagnosticsSettings />
-          <FeedbackSettings />
         </div>
       </section>
     </section>

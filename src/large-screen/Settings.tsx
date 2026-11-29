@@ -9,8 +9,6 @@ import {Cloud, HardDrive, LogOut, Moon, QrCode, Sun, UserRound} from 'lucide-rea
 import {commandErrorMessage, generateLoginQr, getAccountProfile, inDesktopShell, logoutBilibili, pollLoginQr} from '../services/desktopApi'
 import type {QrLogin} from '../domain/account'
 import {resetPlayerForAccount} from '../features/player/playerStore'
-import {DiagnosticsSettings} from '../features/settings/DiagnosticsSettings'
-import {FeedbackSettings} from '../features/settings/FeedbackSettings'
 import {UpdateSettings} from '../features/settings/UpdateSettings'
 import {ResumeSettings} from '../features/settings/ResumeSettings'
 import {PlaybackCacheSettings} from '../features/settings/PlaybackCacheSettings'
@@ -34,9 +32,7 @@ export function LargeSettings({onOpenExtensions, loginRequested}: {readonly onOp
       <LargeAccount openRequest={Number(loginRequested)} />
       <ExtensionSettingsEntry onOpen={onOpenExtensions} />
       <div className="large-settings-common">
-        <UpdateSettings large />
-        <DiagnosticsSettings large />
-        <FeedbackSettings />
+        <UpdateSettings />
       </div>
       <details className="large-disclosure" open={attention ? true : undefined}>
         <summary>
