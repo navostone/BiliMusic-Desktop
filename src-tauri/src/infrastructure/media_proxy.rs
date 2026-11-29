@@ -2,6 +2,9 @@ use super::{
     legacy_avc::AvcPatch,
     playback_cache::{CHUNK_SIZE, PlaybackCache, Variant},
 };
+
+/// 补丁 H：起播预热块数（16 × 256KB = 4MB）。
+const PREFETCH_BLOCKS: u64 = 16;
 use axum::{
     Router,
     body::Body,
@@ -223,20 +226,21 @@ impl MediaProxy {
             return Ok(false);
         };
         let work = async {
-            audio
-                .block(&self.state, 0)
-                .await
-                .map_err(|_| "起播缓存暂不可用")?;
             let total = audio.total.load(std::sync::atomic::Ordering::Relaxed);
-            if total > CHUNK_SIZE {
-                audio
-                    .block(&self.state, (total - 1) / CHUNK_SIZE)
-                    .await
-                    .map_err(|_| "音频索引缓存暂不可用")?;
+            let blocks = ((total + CHUNK_SIZE - 1) / CHUNK_SIZE).max(1);
+            // 补丁 H：起播前多预热几块，MediaPlayer 喊 prepared 之前要先读到约 1MB。
+            let warm = blocks.min(PREFETCH_BLOCKS);
+            for index in 0..warm {
+                if audio.block(&self.state, index).await.is_err() {
+                    return Ok(false);
+                }
+            }
+            if blocks > warm {
+                let _ = audio.block(&self.state, blocks - 1).await;
             }
             Ok(true)
         };
-        tokio::time::timeout(Duration::from_secs(6), work)
+        tokio::time::timeout(Duration::from_secs(20), work)
             .await
             .map_err(|_| "起播缓存预热超时".to_owned())?
     }

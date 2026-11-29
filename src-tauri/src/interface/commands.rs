@@ -580,9 +580,9 @@ pub async fn bili_warm_playback(
         )
         .await
         .map_err(CommandError::bilibili)?;
-    let (quality, source) = initial
-        .map(|s| (s.quality_id, s))
-        .unwrap_or((quality.audio_id, source));
+    // 补丁 E：预热必须和播放取同一条流，否则缓存键不同，预热等于白热。
+    let _ = initial;
+    let quality = quality.audio_id;
     let url = media_proxy
         .register_audio(
             &format!("bilibili:{bvid}:{cid}"),
