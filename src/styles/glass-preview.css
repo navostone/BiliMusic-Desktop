@@ -98,6 +98,8 @@ html:root[data-glass="1"]{background:transparent!important;}
 :root[data-glass="1"] .segmented-tab-indicator{background:transparent!important;box-shadow:none!important;border-bottom:2px solid currentColor!important;border-radius:0!important;}
 
 /* ==== 卡片与列表 ==== */
+/* 列表页吸顶工具条（播放全部那一行）与顶栏同款玻璃，避免出现整块不透明底板 */
+:root[data-glass="1"] :is(.playlist-sticky-toolbar:not(.linked-folder-tools),.track-selection-toolbar,.mobile-parts-page .track-selection-toolbar){background:var(--glass-chrome)!important;backdrop-filter:blur(var(--glass-blur-lg)) saturate(1.15)!important;-webkit-backdrop-filter:blur(var(--glass-blur-lg)) saturate(1.15)!important;}
 :root[data-glass="1"] .hero{background:var(--glass-panel-strong)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:var(--glass-radius-xl)!important;box-shadow:0 8px 24px rgba(20,40,60,.06)!important;}
 :root[data-glass="1"] .library-gallery-item{background:var(--glass-panel)!important;border:0!important;border-radius:var(--glass-radius-lg)!important;padding:10px 12px!important;box-shadow:none!important;}
 :root[data-glass="1"] .swipe-pane{display:flex!important;flex-direction:column!important;gap:8px!important;padding:10px 14px!important;}
