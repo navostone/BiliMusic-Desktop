@@ -83,7 +83,9 @@ html:root[data-glass="1"]{background:transparent!important;}
 :root[data-glass="1"] .hero-ambient{display:none!important;}
 :root[data-glass="1"] .topbar{top:calc(-1 * var(--glass-safe-top))!important;height:var(--glass-bar-h)!important;padding-top:calc(var(--glass-safe-top) + var(--glass-extra))!important;padding-bottom:0!important;margin-bottom:calc(-1 * var(--glass-safe-top))!important;background:var(--glass-chrome)!important;backdrop-filter:blur(var(--glass-blur-sm)) saturate(1.25)!important;-webkit-backdrop-filter:blur(var(--glass-blur-sm)) saturate(1.25)!important;z-index:10!important;border-radius:0!important;position:relative!important;}
 :root[data-glass="1"] .stage-scroll{margin-top:0!important;position:relative!important;top:calc(-1 * var(--glass-bar-h))!important;height:calc(100% + var(--glass-bar-h))!important;padding-top:calc(var(--glass-bar-h) + 20px)!important;}
-:root[data-glass="1"] .app-shell::after{content:"";position:fixed;left:0;right:0;bottom:0;height:130px;background:var(--glass-chrome);backdrop-filter:blur(var(--glass-blur-sm)) saturate(1.25);z-index:1;pointer-events:none;}
+/* 底栏纱层：作为 app-shell 的网格项跨「播放栏 + 底栏」两行，高度由布局决定（不再写死像素），
+ * 上沿用 20px 渐隐贴齐播放栏顶边，不同机型/安全区下都不会露出硬边。 */
+:root[data-glass="1"] .app-shell::after{content:"";position:relative;grid-column:1/-1;grid-row:2/-1;z-index:1;pointer-events:none;background:var(--glass-chrome);backdrop-filter:blur(var(--glass-blur-sm)) saturate(1.25);-webkit-backdrop-filter:blur(var(--glass-blur-sm)) saturate(1.25);-webkit-mask-image:linear-gradient(transparent,#000 20px);mask-image:linear-gradient(transparent,#000 20px);}
 :root[data-glass="1"] .content-stage{margin-bottom:-130px!important;}
 :root[data-glass="1"] :is(.rail,.player-dock){background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-top:0!important;}
 :root[data-glass="1"] .playlists-view{padding-bottom:160px!important;}
