@@ -1,6 +1,7 @@
 import {SongRecognitionSettings} from './SongRecognitionSettings'
 import {ThemeSettings} from './ThemeSettings'
 import {TextSizeSettings} from './TextSizeSettings'
+import {GlassAppearanceSettings} from './GlassAppearanceSettings'
 import {WidgetSettings} from './WidgetSettings'
 import {PluginThemeSetting} from './PluginThemeSetting'
 import {PluginIconThemeSetting} from './PluginIconThemeSetting'
@@ -71,6 +72,7 @@ export function SettingsView({embedded = false, onOpenExtensions, onOpenPluginSe
         <div className="settings-group-body">
           <ThemeSettings />
           <TextSizeSettings />
+          {isMobile && <GlassAppearanceSettings />}
           {isAndroid && <WidgetSettings />}
           <PluginThemeSetting />
           <PluginIconThemeSetting />

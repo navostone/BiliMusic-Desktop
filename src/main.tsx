@@ -122,8 +122,7 @@ import './features/settings/diagnostics.css'
 import './styles/desktop-titlebar.css'
 import './styles/extension-theme.css'
 
-// 玻璃主题预览（navo 实验分支，非产品代码）：html[data-glass="1"] 时生效，
-// localStorage 键 bilimusic-glass-preview 设为 off 后可关闭。
+// 玻璃质感（navo 实验分支）：html[data-glass="1"] 时生效，可在「设置 → 外观」开关。
 import './styles/glass-preview.css'
-import {installGlassPreview} from './app/glassPreview'
-if (isMobile) installGlassPreview()
+import {installGlassAppearance} from './services/glassAppearance'
+if (isMobile) import.meta.hot?.dispose(installGlassAppearance())

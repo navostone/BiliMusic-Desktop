@@ -1,6 +1,10 @@
 /* 玻璃主题预览（navo 实验包，非产品代码）：
  * 全部规则来自 navo-scratch 的注入实验，临时固化进宿主以便在真机上研究。
  * 通过 html[data-glass="1"] 生效；localStorage 键 bilimusic-glass-preview 设为 off 可关闭。 */
+/* 背景图层由 src/services/glassAppearance.ts 维护（只在开关打开时插入 DOM）： */
+#glass-backdrop{position:fixed;inset:-8%;z-index:-2;pointer-events:none;background-size:cover;background-position:center;filter:blur(48px) saturate(1.4) brightness(1.04);transform:scale(1.12);}
+#glass-veil{position:fixed;inset:0;z-index:-1;pointer-events:none;}
+
 /* ==== tier1-final ==== */
 :root[data-glass="1"]{--glass-safe-top:var(--safe-area-top, var(--native-safe-top, env(safe-area-inset-top, 0px)));--glass-bar-h:calc(64px + var(--glass-extra,0px) + var(--glass-safe-top));}
 :root[data-glass="1"] html,:root[data-glass="1"] body,:root[data-glass="1"] .app-shell{background:transparent!important;}
@@ -147,6 +151,15 @@
 :root[data-glass="1"][data-theme="dark"] .theme-options{background:rgba(255,255,255,.06)!important}
 :root[data-glass="1"][data-theme="dark"] .theme-options button.selected{background:rgba(255,255,255,.16)!important}
 :root[data-glass="1"][data-theme="dark"] .settings-group-body .ui-btn-secondary{background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.14)!important}
+/* 深色玻璃：分段按钮不能再套用浅色 45% 白玻璃，否则文字几乎不可读 */
+:root[data-glass="1"][data-theme="dark"] .settings-group-body :is(.collection-flat-button, button:not([class]):not([role="switch"])){background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.12)!important}
+:root[data-glass="1"][data-theme="dark"] .theme-options > button:not(.selected){color:var(--ink)!important}
+:root[data-glass="1"][data-theme="dark"] .theme-options > button{background:rgba(255,255,255,.07)!important;border-color:rgba(255,255,255,.1)!important}
+
+/* 深色玻璃：其余“无 class 按钮 / 输入框”的白玻璃同样需要深色镜像 */
+:root[data-glass="1"][data-theme="dark"] .extension-settings button{background:rgba(255,255,255,.07)!important;border-color:rgba(255,255,255,.1)!important}
+:root[data-glass="1"][data-theme="dark"] .text-size-setting button{background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.12)!important}
+:root[data-glass="1"][data-theme="dark"] .settings-group-body :is(input:not([type="checkbox"]):not([type="range"]),textarea,.ui-select){background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.14)!important}
 :root[data-glass="1"][data-theme="dark"] button.auto-resume-switch > span{background:rgba(255,255,255,.2)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)!important}
 :root[data-glass="1"][data-theme="dark"] .cache-capacity-options{background:rgba(255,255,255,.06)!important}
 :root[data-glass="1"][data-theme="dark"] .cache-capacity-options > [aria-pressed="true"]{background:rgba(255,255,255,.16)!important}
