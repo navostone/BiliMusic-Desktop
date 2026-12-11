@@ -33,6 +33,7 @@
   --glass-accent-track:rgba(8,125,145,.72);
   --glass-divider:rgba(43,65,89,.16);
   --glass-page-immersive:rgba(255,255,255,.28);
+  --glass-page-scrim:rgba(255,255,255,.3);
   --glass-icon:rgba(255,255,255,.42);
   --glass-radius-sm:10px;
   --glass-radius-md:13px;
@@ -71,6 +72,7 @@
   --glass-download:rgba(81,219,234,.16);
   --glass-divider:rgba(255,255,255,.1);
   --glass-page-immersive:rgba(8,14,20,.4);
+  --glass-page-scrim:rgba(8,14,20,.55);
   --glass-icon:rgba(255,255,255,.1);
 }
 
@@ -154,7 +156,7 @@ html:root[data-glass="1"]{background:transparent!important;}
 :root[data-glass="1"] :is(.playlist-create-dialog,.collection-dialog,.folder-editor-dialog,.creator-import-dialog,.download-quality-dialog,.playlist-import-dialog,.metadata-dialog,.recommendation-playlist-dialog,.playlist-duplicates-dialog,.account-dialog,.confirm-removal-dialog,.action-menu-sheet,.queue-drawer) :is(input[type="checkbox"],input[type="radio"]){background-color:var(--glass-panel-strong)!important;border-color:var(--glass-line-strong)!important;backdrop-filter:blur(var(--glass-blur-sm)) saturate(1.2)!important;}
 
 /* ==== 听歌统计 / 元数据 / 歌词 ==== */
-:root[data-glass="1"] .listening-statistics-page{background:var(--glass-panel-soft)!important;backdrop-filter:blur(var(--glass-blur-40)) saturate(1.2)!important;}
+:root[data-glass="1"] .listening-statistics-page{background:var(--glass-page-scrim)!important;backdrop-filter:blur(var(--glass-blur-40)) saturate(1.2)!important;}
 :root[data-glass="1"] .listening-statistics-page .mobile-page-header{background:transparent!important;}
 :root[data-glass="1"] .listening-overview{background:var(--glass-panel-weak)!important;border-color:var(--glass-line-strong)!important;backdrop-filter:blur(var(--glass-blur-lg)) saturate(1.2)!important;}
 :root[data-glass="1"] .listening-overview .listening-metrics{border-top-color:var(--glass-divider)!important;}
@@ -163,7 +165,7 @@ html:root[data-glass="1"]{background:transparent!important;}
 :root[data-glass="1"] .listening-sync{background:var(--glass-panel-weak)!important;border-color:var(--glass-line-strong)!important;backdrop-filter:blur(var(--glass-blur-lg)) saturate(1.2)!important;}
 :root[data-glass="1"] .listening-section{background:var(--glass-panel-weak)!important;border-color:var(--glass-line-strong)!important;backdrop-filter:blur(var(--glass-blur-lg)) saturate(1.2)!important;}
 :root[data-glass="1"] .listening-section.listening-favorites{background:transparent!important;border-color:transparent!important;backdrop-filter:none!important;}
-:root[data-glass="1"] .mobile-metadata-page{background:var(--glass-panel-soft)!important;backdrop-filter:blur(var(--glass-blur-40)) saturate(1.2)!important;}
+:root[data-glass="1"] .mobile-metadata-page{background:var(--glass-page-scrim)!important;backdrop-filter:blur(var(--glass-blur-40)) saturate(1.2)!important;}
 :root[data-glass="1"] .mobile-metadata-page .mobile-page-header{background:transparent!important;}
 :root[data-glass="1"] .mobile-metadata-page :is(input,textarea){background:var(--glass-panel-strong)!important;border-color:var(--glass-line-strong)!important;backdrop-filter:blur(var(--glass-blur-lg)) saturate(1.2)!important;}
 :root[data-glass="1"] .mobile-metadata-page :is(button,[role="button"]){background:var(--glass-panel)!important;border-color:var(--glass-line)!important;backdrop-filter:blur(var(--glass-blur-md)) saturate(1.2)!important;}

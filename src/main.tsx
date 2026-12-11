@@ -125,4 +125,7 @@ import './styles/extension-theme.css'
 // 玻璃质感（navo 实验分支）：html[data-glass="1"] 时生效，可在「设置 → 外观」开关。
 import './styles/glass-preview.css'
 import {installGlassAppearance} from './services/glassAppearance'
-if (isMobile) import.meta.hot?.dispose(installGlassAppearance())
+// 生产构建中 import.meta.hot 为 undefined；若把 installGlassAppearance() 直接塞进
+// hot?.dispose(...) 的参数，整句会短路，玻璃开关的持久化状态就永远不会被恢复。
+const stopGlassAppearance = isMobile ? installGlassAppearance() : undefined
+if (stopGlassAppearance) import.meta.hot?.dispose(stopGlassAppearance)

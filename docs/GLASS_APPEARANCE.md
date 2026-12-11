@@ -35,6 +35,8 @@
 - 线条（`--glass-line` / `-soft` / `-strong`）：浅色白 40–60%，深色白 10–14%。
 - 弹层：面板 `--glass-overlay` + `blur(30px)`，遮罩 `--glass-scrim` + `blur(10px)`；
   菜单另有 `--glass-menu`（深色 `rgba(18,26,34,.86)`）与 `--glass-popover`。
+- 整页浮层纱层（`--glass-page-scrim`）：统计页、元数据页是叠在上一层页面之上的整页浮层，
+  必须用不透明纱层（浅色 `rgba(255,255,255,.3)`、深色 `rgba(8,14,20,.55)`），不能用面板令牌。
 - 深色专属只剩三件事：封面 `brightness(.62)`、纱层渐变、阴影/内描边；其余全由令牌切换。
 
 ## 已知限制
@@ -47,4 +49,9 @@
   目前只在移动端、且只在开关打开时启用；若出现掉帧，先调小 `.app-shell::after` 与弹层的模糊半径。
 - 图层是 `position:fixed` + 负 `z-index`，依赖 `html/body/.app-shell` 背景透明；
   任何新增的整页不透明背景都会把它盖住。
+- 整页浮层（统计、元数据等）只能用 `--glass-page-scrim` 这类不透明纱层。曾把这两页误映射到
+  半透明的 `--glass-panel-soft`，深色下底层页面与模糊封面透上来，统计页发亮、灰字对比度掉到 2.0:1。
+- 开关的启动恢复依赖 `main.tsx` 在模块加载时调用 `installGlassAppearance()`。生产构建里
+  `import.meta.hot` 是 `undefined`，不能把该调用写进 `import.meta.hot?.dispose(...)` 的参数，
+  否则整句短路、升级后开关会显示为关闭。
 - 桌面端未开放开关（样式已就绪，但桌面布局的卡片层级不同，需要单独验收）。
