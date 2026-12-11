@@ -12,9 +12,9 @@
   --glass-safe-top:var(--safe-area-top,var(--native-safe-top,env(safe-area-inset-top,0px)));
   --glass-extra:26px;
   --glass-bar-h:calc(64px + var(--glass-extra) + var(--glass-safe-top));
-  --glass-chrome:rgba(255,255,255,.18);
+  --glass-chrome:rgba(255,255,255,.22);
   --glass-chrome-strong:rgba(255,255,255,.32);
-  --glass-chrome-deep:rgba(255,255,255,.40);
+  --glass-chrome-deep:rgba(255,255,255,.50);
   --glass-panel:rgba(255,255,255,.45);
   --glass-panel-strong:rgba(255,255,255,.5);
   --glass-panel-weak:rgba(255,255,255,.22);

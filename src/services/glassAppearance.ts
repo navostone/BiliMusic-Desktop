@@ -5,7 +5,7 @@ export const useGlassStore = create<{enabled: boolean}>(() => ({enabled: GLASS_D
 
 const BACKDROP_ID = 'glass-backdrop'
 const VEIL_ID = 'glass-veil'
-const LIGHT_VEIL = 'linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,.46) 40%,rgba(255,255,255,.64))'
+const LIGHT_VEIL = 'linear-gradient(180deg,rgba(255,255,255,.82),rgba(255,255,255,.60) 40%,rgba(255,255,255,.76))'
 const DARK_VEIL = 'linear-gradient(180deg,rgba(6,11,16,.74),rgba(6,11,16,.5) 40%,rgba(6,11,16,.68))'
 const COVER_POLL_MS = 2000
 
