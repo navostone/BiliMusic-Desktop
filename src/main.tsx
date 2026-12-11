@@ -121,3 +121,9 @@ import './features/settings/diagnostics.css'
 // Reserve the desktop window controls' space after applying the page layouts.
 import './styles/desktop-titlebar.css'
 import './styles/extension-theme.css'
+
+// 玻璃主题预览（navo 实验分支，非产品代码）：html[data-glass="1"] 时生效，
+// localStorage 键 bilimusic-glass-preview 设为 off 后可关闭。
+import './styles/glass-preview.css'
+import {installGlassPreview} from './app/glassPreview'
+if (isMobile) installGlassPreview()
