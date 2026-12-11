@@ -497,7 +497,9 @@ class PlayerPlugin(
     private var previousOrientation: Int? = null
     private var immersive = false
     private var keepSystemInsets = false
-    private val mobileEdition = activity.packageName == "app.bilimusic.mobile"
+    // 并存安装的测试包（如 app.bilimusic.mobile.navo）必须与正式包行为一致：
+    // 否则 WebView 会被系统栏内缩，页面无法画到半透明顶栏/底栏后面。
+    private val mobileEdition = activity.packageName.startsWith("app.bilimusic.mobile")
     private val drawsUnderSystemBars get() = immersive && !keepSystemInsets
     private var largeScreen = false
 
