@@ -1,13 +1,13 @@
 use super::{
     legacy_avc::AvcPatch,
-    playback_cache::{CHUNK_SIZE, PlaybackCache, Variant},
+    playback_cache::{PlaybackCache, Variant, CHUNK_SIZE},
 };
 use axum::{
-    Router,
     body::Body,
     extract::{OriginalUri, Path, State},
-    http::{HeaderMap, HeaderValue, Method, Response, StatusCode, header},
+    http::{header, HeaderMap, HeaderValue, Method, Response, StatusCode},
     routing::get,
+    Router,
 };
 use futures_util::StreamExt;
 use reqwest::Client;
@@ -20,7 +20,7 @@ type BlockStream =
     Pin<Box<dyn futures_util::Stream<Item = Result<axum::body::Bytes, std::io::Error>> + Send>>;
 use std::{
     collections::HashMap,
-    sync::{Arc, atomic::Ordering},
+    sync::{atomic::Ordering, Arc},
     time::{Duration, Instant},
 };
 use tauri::{Emitter, Manager};
@@ -37,18 +37,22 @@ const LOCAL_READ_CAPACITY: usize = 64 * 1024;
 const PREFIX_LIMIT: usize = 256 * 1024;
 const MEDIA_USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 
-// Temporary diagnostics for a self-signed iOS build: record startup failures where they
-// can be read from the app's Documents directory.
+// Temporary diagnostics for a self-signed iOS build: record startup failures where
+// they can be read from the app's own container (app_data_dir).
+static DIAG_DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
 fn diag(msg: &str) {
-    let Ok(home) = std::env::var("HOME") else { return };
-    let dir = std::path::Path::new(&home).join("Documents").join("bilimusic-diag");
+    use std::io::Write;
+    let dir = DIAG_DIR
+        .get()
+        .cloned()
+        .unwrap_or_else(|| std::path::PathBuf::from("/tmp/bilimusic-diag"));
     let _ = std::fs::create_dir_all(&dir);
     if let Ok(mut f) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
         .open(dir.join("media-proxy.log"))
     {
-        use std::io::Write;
         let _ = writeln!(f, "{msg}");
     }
 }
@@ -128,10 +132,24 @@ impl MediaProxy {
         cache: Option<Arc<PlaybackCache>>,
         app: Option<tauri::AppHandle>,
     ) -> Result<Self, Box<dyn std::error::Error>> {
+        if let Some(handle) = app.as_ref() {
+            if let Ok(data) = handle.path().app_data_dir() {
+                let _ = DIAG_DIR.set(data.join("bilimusic-diag"));
+            }
+        }
         diag("start_inner begin");
-        let listener = TcpListener::bind("127.0.0.1:0").await.map_err(|e| { diag(&format!("bind 127.0.0.1:0: {e}")); e })?;
-        let address = listener.local_addr().map_err(|e| { diag(&format!("local_addr: {e}")); e })?;
-        let proxy_client = Self::build_client().map_err(|e| { diag(&format!("build_client: {e}")); e })?;
+        let listener = TcpListener::bind("127.0.0.1:0").await.map_err(|e| {
+            diag(&format!("bind 127.0.0.1:0: {e}"));
+            e
+        })?;
+        let address = listener.local_addr().map_err(|e| {
+            diag(&format!("local_addr: {e}"));
+            e
+        })?;
+        let proxy_client = Self::build_client().map_err(|e| {
+            diag(&format!("build_client: {e}"));
+            e
+        })?;
         let state = ProxyState {
             access_token: Uuid::new_v4().simple().to_string(),
             client: Arc::new(RwLock::new(proxy_client)),
@@ -145,7 +163,10 @@ impl MediaProxy {
             .pool_max_idle_per_host(0)
             .timeout(Duration::from_millis(700))
             .build()
-            .map_err(|e| { diag(&format!("health client: {e}")); e })?;
+            .map_err(|e| {
+                diag(&format!("health client: {e}"));
+                e
+            })?;
         diag(&format!("start_inner ok at http://{address}"));
         Ok(Self {
             server: Mutex::new(ProxyServer {
@@ -2308,17 +2329,15 @@ mod tests {
                 .await
                 .unwrap();
             assert!(lazy_text.contains(lazy_guard.strip_suffix("/index.m3u8").unwrap()));
-            assert!(
-                client
-                    .get(&upgrade)
-                    .send()
-                    .await
-                    .unwrap()
-                    .text()
-                    .await
-                    .unwrap()
-                    .starts_with("#EXTM3U")
-            );
+            assert!(client
+                .get(&upgrade)
+                .send()
+                .await
+                .unwrap()
+                .text()
+                .await
+                .unwrap()
+                .starts_with("#EXTM3U"));
         }
         let playlist = proxy.segmented_mp4(&raw).await.unwrap().unwrap();
         assert_eq!(proxy.segmented_mp4(&raw).await.unwrap().unwrap(), playlist);
@@ -2580,16 +2599,16 @@ mod tests {
 
     #[tokio::test]
     async fn preloading_is_bounded_and_removes_startup_network_requests() {
-        use super::{CHUNK_SIZE, PlaybackCache};
+        use super::{PlaybackCache, CHUNK_SIZE};
         use axum::{
-            Router,
             body::Body,
             http::{HeaderMap, Response},
             routing::get,
+            Router,
         };
         use std::sync::{
-            Arc,
             atomic::{AtomicUsize, Ordering},
+            Arc,
         };
         let root =
             std::env::temp_dir().join(format!("bilimusic-prefetch-{}", uuid::Uuid::new_v4()));
@@ -2679,16 +2698,16 @@ mod tests {
 
     #[tokio::test]
     async fn persistent_chunks_support_ranges_offline_restart_and_coalesced_requests() {
-        use super::{CHUNK_SIZE, PlaybackCache};
+        use super::{PlaybackCache, CHUNK_SIZE};
         use axum::{
-            Router,
             body::Body,
             http::{HeaderMap, Response},
             routing::get,
+            Router,
         };
         use std::sync::{
-            Arc,
             atomic::{AtomicUsize, Ordering},
+            Arc,
         };
         let root =
             std::env::temp_dir().join(format!("bilimusic-proxy-cache-{}", uuid::Uuid::new_v4()));
@@ -2957,15 +2976,13 @@ mod tests {
             manual, slow,
             "explicit playback may reuse the original CDN route"
         );
-        assert!(
-            client
-                .get(manual)
-                .send()
-                .await
-                .unwrap()
-                .status()
-                .is_success()
-        );
+        assert!(client
+            .get(manual)
+            .send()
+            .await
+            .unwrap()
+            .status()
+            .is_success());
         task.abort();
     }
 
@@ -3087,15 +3104,15 @@ mod tests {
     #[tokio::test]
     async fn interrupted_range_resumes_exactly_and_caches_prefix() {
         use axum::{
-            Router,
             body::Body,
             http::{HeaderMap, Response},
             routing::get,
+            Router,
         };
         use futures_util::StreamExt;
         use std::sync::{
-            Arc,
             atomic::{AtomicUsize, Ordering},
+            Arc,
         };
         let count = Arc::new(AtomicUsize::new(0));
         let requests = count.clone();
@@ -3199,11 +3216,9 @@ mod tests {
             Some((0, 9, 10)),
             std::time::Duration::from_millis(50),
         );
-        assert!(
-            axum::body::to_bytes(Body::from_stream(stream), 1024)
-                .await
-                .is_err()
-        );
+        assert!(axum::body::to_bytes(Body::from_stream(stream), 1024)
+            .await
+            .is_err());
         // Serve a Safari-style repeat probe entirely from the cached prefix.
         let proxy = MediaProxy::start().await.unwrap();
         proxy
@@ -3492,14 +3507,14 @@ mod tests {
     #[tokio::test]
     async fn media_proxy_supplies_headers_and_remembers_working_backup() {
         use axum::{
-            Router,
             body::Body,
             http::{HeaderMap, Response, StatusCode},
             routing::get,
+            Router,
         };
         use std::sync::{
-            Arc,
             atomic::{AtomicUsize, Ordering},
+            Arc,
         };
         let rejected = Arc::new(AtomicUsize::new(0));
         let counter = rejected.clone();
