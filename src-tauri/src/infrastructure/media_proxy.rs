@@ -36,6 +36,22 @@ const MAX_ENTRIES: usize = 24;
 const LOCAL_READ_CAPACITY: usize = 64 * 1024;
 const PREFIX_LIMIT: usize = 256 * 1024;
 const MEDIA_USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+
+// Temporary diagnostics for a self-signed iOS build: record startup failures where they
+// can be read from the app's Documents directory.
+fn diag(msg: &str) {
+    let Ok(home) = std::env::var("HOME") else { return };
+    let dir = std::path::Path::new(&home).join("Documents").join("bilimusic-diag");
+    let _ = std::fs::create_dir_all(&dir);
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("media-proxy.log"))
+    {
+        use std::io::Write;
+        let _ = writeln!(f, "{msg}");
+    }
+}
 #[cfg(test)]
 #[path = "long_audio_probe.rs"]
 mod long_audio_probe;
@@ -112,26 +128,31 @@ impl MediaProxy {
         cache: Option<Arc<PlaybackCache>>,
         app: Option<tauri::AppHandle>,
     ) -> Result<Self, Box<dyn std::error::Error>> {
-        let listener = TcpListener::bind("127.0.0.1:0").await?;
-        let address = listener.local_addr()?;
+        diag("start_inner begin");
+        let listener = TcpListener::bind("127.0.0.1:0").await.map_err(|e| { diag(&format!("bind 127.0.0.1:0: {e}")); e })?;
+        let address = listener.local_addr().map_err(|e| { diag(&format!("local_addr: {e}")); e })?;
+        let proxy_client = Self::build_client().map_err(|e| { diag(&format!("build_client: {e}")); e })?;
         let state = ProxyState {
             access_token: Uuid::new_v4().simple().to_string(),
-            client: Arc::new(RwLock::new(Self::build_client()?)),
+            client: Arc::new(RwLock::new(proxy_client)),
             entries: Arc::new(RwLock::new(HashMap::new())),
             cache,
             app,
         };
         let server = Self::serve(listener, state.clone());
+        let health_client = Client::builder()
+            .no_proxy()
+            .pool_max_idle_per_host(0)
+            .timeout(Duration::from_millis(700))
+            .build()
+            .map_err(|e| { diag(&format!("health client: {e}")); e })?;
+        diag(&format!("start_inner ok at http://{address}"));
         Ok(Self {
             server: Mutex::new(ProxyServer {
                 base_url: format!("http://{address}"),
                 task: Some(server),
             }),
-            health_client: Client::builder()
-                .no_proxy()
-                .pool_max_idle_per_host(0)
-                .timeout(Duration::from_millis(700))
-                .build()?,
+            health_client,
             #[cfg(any(target_os = "ios", test))]
             background_idle: AtomicBool::new(false),
             state,
