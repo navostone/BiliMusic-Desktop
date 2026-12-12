@@ -1,0 +1,37 @@
+workflows:
+  ios-unsigned:
+    name: iOS unsigned (diagnostic build)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      node: 22
+      xcode: latest
+      cocoapods: default
+    cache:
+      cache_paths:
+        - $HOME/Library/Caches/Homebrew
+    scripts:
+      - name: Tools and JS tests
+        script: |
+          brew install xcodegen libimobiledevice
+          npm ci
+          npm test
+      - name: Init and build iOS (no signing)
+        script: |
+          npm run ios:init
+          npm run ios:build
+      - name: Verify
+        script: |
+          node scripts/verify-frontend-build.mjs dist standard safari13 ios
+          node scripts/ios-verify-acl.mjs
+    artifacts:
+      - src-tauri/target/ios-unsigned/**/*
+      - docs/iOS-self-sign.md
+      - dist/frontend-build.json
+    publishing:
+      email:
+        recipients:
+          - navostone@users.noreply.github.com
+        notify:
+          success: true
+          failure: true
