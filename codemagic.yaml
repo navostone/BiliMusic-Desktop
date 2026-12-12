@@ -12,12 +12,17 @@ workflows:
         script: |
           brew install xcodegen libimobiledevice
           npm ci
+      - name: Rust toolchain
+        script: |
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          fi
+          . "$HOME/.cargo/env"
+          rustup target add aarch64-apple-ios
+          cargo --version
       - name: Init and build iOS (no signing)
         script: |
-          if ! command -v rustup >/dev/null 2>&1; then brew install rustup || true; fi
-          rustup-init -y --no-modify-path >/dev/null 2>&1 || true
-          . "$HOME/.cargo/env" 2>/dev/null || true
-          rustup target add aarch64-apple-ios
+          . "$HOME/.cargo/env"
           npm run ios:init
           npm run ios:build
       - name: Verify
