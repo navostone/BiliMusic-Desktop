@@ -18,11 +18,27 @@ workflows:
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
           fi
           . "$HOME/.cargo/env"
+          rustup component add llvm-tools-preview || rustup component add llvm-tools || true
           rustup target add aarch64-apple-ios
-          cargo --version
+          SYSROOT=$(rustc --print sysroot)
+          OBJCOPY=$(find "$SYSROOT" -name llvm-objcopy -type f 2>/dev/null | head -1)
+          if [ -z "$OBJCOPY" ]; then
+            echo "llvm-objcopy not found in rustup; installing Homebrew LLVM"
+            brew install llvm || true
+            OBJCOPY=$(find "$(brew --prefix llvm 2>/dev/null || echo /opt/homebrew/opt/llvm)/bin" -name llvm-objcopy -type f 2>/dev/null | head -1)
+          fi
+          echo "llvm-objcopy = ${OBJCOPY:-MISSING}"
+          echo "$OBJCOPY" > /tmp/llvm_objcopy_path
       - name: Init and build iOS (no signing)
         script: |
           . "$HOME/.cargo/env"
+          OBJCOPY=$(cat /tmp/llvm_objcopy_path 2>/dev/null || true)
+          if [ -n "$OBJCOPY" ] && [ -f "$OBJCOPY" ]; then export PATH="$(dirname "$OBJCOPY"):$PATH"; fi
+          echo "--- tool versions ---"
+          xcodebuild -version || true
+          swift --version || true
+          cargo --version || true
+          command -v llvm-objcopy || echo "llvm-objcopy still MISSING"
           npm run ios:init
           npm run ios:build
       - name: Verify
