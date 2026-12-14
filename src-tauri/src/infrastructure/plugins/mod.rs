@@ -54,7 +54,8 @@ pub use private_storage::{LegacyStorage, PrivateStorage, StoragePatch, StorageRo
 pub use schema::Platform;
 pub(crate) use schema::{stable_version as stable_plugin_version, valid_id as valid_plugin_id};
 pub use service::{
-    ApplicationRouteKind, ServiceAuth, ServiceDescriptor, application_service_route,
+    ApplicationRead, ApplicationRouteKind, RouteError, ServiceAuth, ServiceDescriptor,
+    application_service_route,
 };
 pub use settings::{Configuration, SettingsSnapshot, SettingsUpdate};
 pub use statistics::{MarketStats, Rated};
@@ -205,18 +206,15 @@ impl PluginRegistry {
             Platform::Linux
         };
         if identifier.starts_with("app.resonance.plugin-dev-") {
-            let session = plugin_env!("BILIMUSIC_PLUGIN_DEV_SESSION");
-            let origin = development_origin(
+            return Self::for_development(
+                path,
+                version,
+                platform,
                 identifier,
-                session,
+                plugin_env!("BILIMUSIC_PLUGIN_DEV_SESSION"),
                 plugin_env!("BILIMUSIC_PLUGIN_REGISTRY_URL"),
+                configured_key(plugin_env!("BILIMUSIC_PLUGIN_DESKTOP_RECOVERY_PUBLIC_KEY")),
             );
-            let root = configured_key(plugin_env!("BILIMUSIC_PLUGIN_DESKTOP_RECOVERY_PUBLIC_KEY"));
-            let mut registry =
-                Self::with_sources(path, version, platform, None, origin.into_iter().collect());
-            registry.require_v4(root);
-            registry.development = !registry.origins.is_empty() && root.is_some();
-            return registry;
         }
         let key = configured_key(plugin_env!("BILIMUSIC_PLUGIN_PUBLIC_KEY"));
         let recovery_key = configured_key(plugin_env!("BILIMUSIC_PLUGIN_RECOVERY_PUBLIC_KEY"))
@@ -242,6 +240,32 @@ impl PluginRegistry {
         registry.recovery_key = recovery_key;
         registry.statistics_origin =
             registry_origin(STATISTICS, plugin_env!("BILIMUSIC_PLUGIN_STATS_URL"));
+        registry
+    }
+
+    fn for_development(
+        path: PathBuf,
+        version: Version,
+        platform: Platform,
+        identifier: &str,
+        session: Option<&str>,
+        origin: Option<&str>,
+        root: Option<[u8; 32]>,
+    ) -> Self {
+        let origin = development_origin(identifier, session, origin);
+        let mut registry =
+            Self::with_sources(path, version, platform, None, origin.into_iter().collect());
+        registry.require_v4(root);
+        registry.development =
+            platform.is_desktop() && !registry.origins.is_empty() && root.is_some();
+        if registry.development {
+            // The registry snapshot, installer and runtime must agree on the plugin API
+            // available in this checkout. Never take this version from the plugin or CLI.
+            const PREVIEW_VERSION: Version = Version::new(0, 6, 2);
+            if registry.version.cmp_precedence(&PREVIEW_VERSION).is_lt() {
+                registry.version = PREVIEW_VERSION;
+            }
+        }
         registry
     }
 
@@ -613,6 +637,18 @@ impl PluginRegistry {
             desktop_catalog,
             selected_icon_theme: self.icon_theme_selection(),
         }
+    }
+
+    /// Publisher identity of an installed executable plugin, read from the
+    /// signed catalog. Blob data recorded under a different publisher is not
+    /// mounted; see `blob::BlobStorage::mount`.
+    pub fn blob_identity(&self, id: &str) -> Option<blob::BlobIdentity> {
+        let catalog = self.cached_desktop_catalog()?;
+        let entry = catalog.plugins.iter().find(|entry| entry.id == id)?;
+        Some(blob::BlobIdentity {
+            publisher: entry.author.clone(),
+            key_id: catalog.signing_key_id().map(str::to_owned),
+        })
     }
 
     pub async fn market_display_index(&self) -> Option<serde_json::Value> {

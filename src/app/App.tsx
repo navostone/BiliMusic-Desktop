@@ -25,6 +25,7 @@ import {useOrganizer} from '../shared/useOrganizer'
 import {useListPreferences, playlistEntity} from '../services/listPreferences'
 import {rankList} from '../services/listOrdering'
 import {useSyncAttention, revealSync} from '../services/syncAttention'
+import {unreadPluginUpdates, usePluginStore} from '../services/pluginRegistry'
 import {useFeedbackUpdates} from '../services/feedbackUpdates'
 import {CreatorsView} from '../features/collections/CreatorsView'
 import {createLinkedPlaylist} from '../services/desktopApi'
@@ -60,7 +61,7 @@ import {ContributionIcon, ExtensionCommands, ExtensionTools, useHasExploreSlots}
 import {PluginPermissionDialog} from '../features/plugins/PluginPermissionDialog'
 import {StandardOutlet} from '../features/plugins/StandardView'
 import {EmbeddedExtensionPage} from '../features/plugins/EmbeddedExtensionPage'
-import {dismissEmbeddedView, useEmbeddedExtensionView} from '../features/plugins/embeddedView'
+import {backEmbeddedView, dismissEmbeddedView, useEmbeddedExtensionView} from '../features/plugins/embeddedView'
 import {EXTENSION_NAVIGATION} from '../features/plugins/workspace'
 import {seasonCollection} from '../services/mediaSources'
 import type {SeasonSummary} from '../domain/bilibili'
@@ -80,7 +81,7 @@ import {usePlaylistImport} from '../services/playlistImport'
 import {ActionMenu} from '../shared/ActionMenu'
 import type {Playlist} from '../domain/library'
 import {PlayingMark} from '../shared/PlayingMark'
-import {ThemeBackdrop} from '../features/plugins/ThemeBackdrop'
+import {DockGlass, ThemeBackdrop} from '../features/plugins/ThemeBackdrop'
 import {Artwork} from '../shared/Artwork'
 import {useThemeStore, systemThemeSupported} from '../services/theme'
 import {themeActionLabel, themePreferenceLabel} from '../domain/theme'
@@ -131,8 +132,9 @@ export function App() {
   const compact = useCompactLayout()
   const updateAvailable = useUpdateStore(state => state.result?.status === 'available')
   const syncAttention = useSyncAttention(state => state.library || state.statistics)
+  const pluginUnread = usePluginStore(unreadPluginUpdates) > 0
   const feedbackUnread = useFeedbackUpdates(state => state.unreadIds.size > 0)
-  const myNavigationLabel = ['我的', syncAttention, updateAvailable && '有新版本', feedbackUnread && '反馈有新进展'].filter(Boolean).join('，')
+  const myNavigationLabel = ['我的', syncAttention, updateAvailable && '有新版本', feedbackUnread && '反馈有新进展', pluginUnread && '插件有更新'].filter(Boolean).join('，')
   const [playlistsExpanded, setPlaylistsExpanded] = useState(() => localStorage.getItem('playlists-expanded') !== 'false')
   const [sleepTimerOpen, setSleepTimerOpen] = useState(false)
   const searchInput = useRef<HTMLInputElement>(null)
@@ -767,7 +769,7 @@ export function App() {
       }
       if (embeddedActive) {
         event.preventDefault()
-        dismissEmbeddedView(true, true)
+        backEmbeddedView(true)
         return
       }
       if (libraryDetail) {
@@ -960,6 +962,7 @@ export function App() {
       <PluginPermissionDialog />
       <div hidden={miniMode} className={`app-shell ${queueOpen ? 'queue-visible' : ''} ${desktopLyrics ? 'desktop-lyrics-present' : immersivePresent && !compactPlayer ? 'lyrics-immersive frame-browser' : ''}`}>
         <ThemeBackdrop cover={current?.coverUrl} />
+        {isMobile && <DockGlass />}
         {isMobile && immersivePresent && !compactPlayer && <LyricsBackdrop cover={current?.coverUrl} className="immersive-backdrop" open={lyricsOpen} />}
         <aside inert={browseInert || (queueSheet && queueOpen)} className="rail" aria-label="主导航">
           <button
@@ -1002,14 +1005,14 @@ export function App() {
                       !
                     </span>
                   )}
-                  {label === '我的' && (feedbackUnread || (updateAvailable && !syncAttention)) && <span className="update-nav-dot" data-alongside-warning={Boolean(syncAttention) || undefined} aria-hidden="true" />}
+                  {label === '我的' && (pluginUnread || feedbackUnread || (updateAvailable && !syncAttention)) && <span className="update-nav-dot" data-alongside-warning={Boolean(syncAttention) || undefined} aria-hidden="true" />}
                   <span className="mobile-nav-label">{label === '探索' ? searchLabel : label}</span>
                 </button>
               ))}
           </nav>
         </aside>
 
-        <aside inert={browseInert || (queueSheet && queueOpen)} id="library-navigation" className="library-panel" aria-label="收藏库导航">
+        <aside inert={browseInert || (queueSheet && queueOpen)} id="library-navigation" className="library-panel" data-material-role="surface" aria-label="收藏库导航">
           <header className="library-brand">
             <h1>BiliMusic</h1>
           </header>
@@ -1093,12 +1096,12 @@ export function App() {
         </aside>
         {!isMobile && <SidebarResizeHandle />}
 
-        <main inert={browseInert || (queueSheet && queueOpen)} className="content-stage" data-stage-route={pageKey} data-edge-back={isMobile && backPreview ? '' : undefined}>
+        <main inert={browseInert || (queueSheet && queueOpen)} className="content-stage" data-dock-underlay={(isMobile && !embeddedActive && !extensionsActive && !detailActive) || undefined} data-stage-route={pageKey} data-edge-back={isMobile && backPreview ? '' : undefined}>
           {isMobile && <div className="stage-back-preview" ref={previewHost} aria-hidden="true" inert />}
           <div ref={stageFrame} className="stage-route-frame" data-edge-track>
             {embeddedActive && embeddedView ? (
               <header className="topbar recommendation-topbar">
-                <button type="button" aria-label="返回上一页" onClick={() => dismissEmbeddedView(true, true)}>
+                <button type="button" aria-label="返回上一页" onClick={() => backEmbeddedView(true)}>
                   <ArrowLeft size={19} />
                 </button>
                 <h1 className="embedded-extension-heading">
@@ -1238,7 +1241,7 @@ export function App() {
               </div>
             </div>
             <RetainedStagePage key={`home:${pageAccount}`} active={homeActive} swipe>
-              <section className="hero">
+              <section className="hero" data-material-role="surface" data-surface="featured">
                 {current?.coverUrl && (
                   <div className="hero-ambient" aria-hidden="true">
                     <img src={current.coverUrl.replace(/^(?:http:)?\/\//, 'https://')} alt="" decoding="async" referrerPolicy="no-referrer" />
@@ -1406,7 +1409,7 @@ export function App() {
             </div>
             {extensionsSelected && (
               <div className={pluginId ? 'stage-scroll plugin-detail-stage' : 'stage-scroll'} ref={pluginScroll} hidden={!extensionsActive}>
-                {activeNav === '插件设置' ? <PluginSettings compact={isMobile} /> : <ExtensionsSettings pluginId={pluginId} onOpenPlugin={openPlugin} />}
+                {activeNav === '插件设置' ? <PluginSettings compact={isMobile} /> : <ExtensionsSettings visible={extensionsActive} pluginId={pluginId} onOpenPlugin={openPlugin} />}
               </div>
             )}
           </div>
@@ -1419,6 +1422,7 @@ export function App() {
           role={queueSheet ? 'dialog' : undefined}
           aria-label="播放队列"
           aria-modal={(queueSheet && queueOpen) || undefined}
+          data-material-role="overlay"
           className={`queue-drawer${queueSheet ? ' queue-sheet' : ''}`}
           aria-hidden={!queueOpen}
           inert={!queueOpen}
@@ -1464,7 +1468,7 @@ export function App() {
               </button>
             </div>
           </header>
-          <div className="now-card">
+          <div className="now-card" data-material-role="surface" data-surface="featured">
             <Artwork src={current?.coverUrl} className="now-art" />
             <div className="now-meta">
               <div>

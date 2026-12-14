@@ -3,7 +3,7 @@ import {ActionMenu} from '../../shared/ActionMenu'
 import {ListSkeleton} from '../../shared/ListSkeleton'
 import {Artwork} from '../../shared/Artwork'
 import {ResourceIcon} from '../../shared/icons'
-import {useStandardPages, type StandardPage} from './standardPages'
+import {isDetailHeader, useStandardPages, type StandardPage} from './standardPages'
 import {ContentList} from './ContentList'
 import css from './standard.module.css'
 
@@ -40,29 +40,31 @@ function Frame({page, id}: Readonly<Target>) {
     }
     case 'Text':
       return (
-        <span className={css.text} data-tone={value.props.tone} style={{WebkitLineClamp: value.props.lines}}>
+        <span className={css.text} data-tone={value.props.tone} style={{'--standard-lines': value.props.lines} as CSSProperties}>
           {value.props.value}
         </span>
       )
     case 'Button':
       return (
-        <button type="button" className="ui-btn" data-focus={focus} data-tone={value.props.tone} disabled={value.props.disabled} onClick={() => emit('press')}>
+        <button type="button" data-material-role={value.props.tone === 'secondary' ? 'control' : undefined} className={value.props.tone === 'secondary' ? 'ui-btn ui-btn-ghost' : 'ui-btn'} data-focus={focus} data-tone={value.props.tone} disabled={value.props.disabled} onClick={() => emit('press')}>
           {value.props.icon && <ResourceIcon owner={page.owner} icon={value.props.icon} />}
           {value.props.label}
         </button>
       )
     case 'Input': {
+      const key = page.inputKey(id, value.props.label)
       const above = value.props.labelPosition === 'above'
       const input = (
         <input
           className={css.input}
+          data-material-role="control"
           aria-label={above ? undefined : value.props.label}
           data-focus={focus}
           disabled={value.props.disabled}
           placeholder={value.props.placeholder}
-          defaultValue={page.memory.input.get(id) ?? value.props.value}
+          defaultValue={page.memory.input.get(key) ?? value.props.value}
           onChange={event => {
-            page.memory.input.set(id, event.target.value)
+            page.memory.input.set(key, event.target.value)
             emit('input', event.target.value)
           }}
           onKeyDown={event => {
@@ -80,9 +82,9 @@ function Frame({page, id}: Readonly<Target>) {
     }
     case 'Tabs':
       return (
-        <div role="group" className={css.tabs} data-compact={value.props.items.every(item => Array.from(item.label).length <= 2) || undefined}>
+        <div role="group" className={css.tabs} data-material-role="surface" data-surface="group" data-compact={value.props.items.every(item => Array.from(item.label).length <= 2) || undefined}>
           {value.props.items.map(item => (
-            <button type="button" key={item.id} data-focus={focus + '-' + item.id} className="ui-btn ui-btn-ghost" aria-pressed={value.props.selected === item.id} onClick={() => emit('change', item.id)}>
+            <button type="button" data-material-role="control" key={item.id} data-focus={focus + '-' + item.id} className="ui-btn ui-btn-ghost" aria-pressed={value.props.selected === item.id} onClick={() => emit('change', item.id)}>
               {item.label}
             </button>
           ))}
@@ -156,24 +158,43 @@ function Skeleton({variant, rows}: Readonly<{variant?: string; rows?: number}>) 
 
 export function StandardView({page}: Readonly<{page: StandardPage}>) {
   const tree = page.runtime.tree
-  const {loading, error} = page.status()
+  const {loading, error, route} = page.status()
   const host = useRef<HTMLDivElement>(null)
   const roots = useSyncExternalStore(
     useCallback(fn => tree.subscribe(0, fn), [tree]),
     () => tree.roots
   )
+  const nested = page.hasParent
+  // The header can change via a descendant patch with an unchanged root list.
+  const detail = useSyncExternalStore(
+    useCallback(fn => (nested ? tree.subscribe('commit', fn) : () => {}), [tree, nested]),
+    () => isDetailHeader(tree, nested)
+  )
   useLayoutEffect(() => {
     const target = host.current
     if (!target) return
-    if (page.memory.anchor) target.scrollTop = page.memory.anchor
+    const memory = page.memory
+    const anchor = memory.anchor ?? 0
+    // Virtual rows mount a short measuring window first. Its initial height
+    // can clamp a deep anchor, and its first scroll event must not erase it.
+    target.scrollTop = anchor
     const remember = () => {
-      page.memory.anchor = target.scrollTop
+      memory.anchor = target.scrollTop
     }
-    target.addEventListener('scroll', remember, {passive: true})
-    return () => target.removeEventListener('scroll', remember)
-  }, [page, loading])
+    const attach = () => {
+      target.scrollTop = anchor
+      target.addEventListener('scroll', remember, {passive: true})
+    }
+    let cancelled = false
+    if (anchor) void Promise.resolve().then(() => !cancelled && attach())
+    else attach()
+    return () => {
+      cancelled = true
+      target.removeEventListener('scroll', remember)
+    }
+  }, [page, loading, route])
   return (
-    <div className={'stage-scroll ' + css.page} ref={host} data-virtual-scroll="" aria-label={page.declaration.title} aria-busy={loading}>
+    <div className={'stage-scroll ' + css.page} ref={host} data-material-role="canvas" data-detail-header={detail || undefined} data-virtual-scroll="" aria-label={page.declaration.title} aria-busy={loading}>
       {loading && <Skeleton variant={page.declaration.skeleton} />}
       {error && (
         <div className={css.status} role="alert">
@@ -185,7 +206,7 @@ export function StandardView({page}: Readonly<{page: StandardPage}>) {
       )}
       {'directory' in page.declaration && <ContentList page={page} id={0} model={{component: 'TrackList', props: {snapshot: page.declaration.directory, ranked: page.declaration.ranked}}} />}
       {roots.map(id => (
-        <NodeView key={id} page={page} id={id} />
+        <NodeView key={route + '-' + id} page={page} id={id} />
       ))}
     </div>
   )

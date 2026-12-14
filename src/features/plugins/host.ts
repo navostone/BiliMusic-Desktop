@@ -4,6 +4,7 @@ import {create} from 'zustand'
 import {EVENTS, FILE_CHUNK_BYTES, HOST_API_VERSION, HOST_CONTRACTS, PROTOCOL_VERSIONS, permissionsForCall, validateArgs} from '../../../packages/plugin-sdk/contract.mjs'
 import type {BlobUsage, MethodName} from '../../../packages/plugin-sdk/sdk.mjs'
 import {inDesktopShell} from '../../services/desktopApi'
+import {networkServeCapability} from '../../services/hostCapabilities'
 import {isAndroid, isIOS, isMobile, isOHOS} from '../../services/platform'
 import {isPluginActive, pluginCapability, readPluginSnapshot, supportsPluginPermission, usePluginStore} from '../../services/pluginRegistry'
 import {createExtensionIconTheme, ICON_THEME_CHANGED, useExtensionIconTheme} from '../../services/extensionIconTheme'
@@ -41,7 +42,11 @@ export type SlotModel = {
 }
 
 export type InstalledExtension = Pick<import('../../shared/icons').IconOwner, 'digest' | 'iconDocuments'> & {manifest: PluginManifest; grants: Grant[]}
-export const useDesktopExtensions = create<{extensions: InstalledExtension[]; slots: Record<string, SlotModel | undefined>; errors: Record<string, string | undefined>; themeBackdrop?: 'app' | 'nowPlaying'; selectedTheme?: {plugin: string; id: string}}>(() => ({extensions: [], slots: {}, errors: {}}))
+export const useDesktopExtensions = create<{extensions: InstalledExtension[]; slots: Record<string, SlotModel | undefined>; errors: Record<string, string | undefined>; themePaint?: string[]; themeBackdrop?: 'app' | 'nowPlaying'; selectedTheme?: {plugin: string; id: string}}>(() => ({
+  extensions: [],
+  slots: {},
+  errors: {}
+}))
 export const hasExtensionHost = inDesktopShell && (isAndroid || isIOS || isOHOS || !isMobile)
 export const slotKey = (plugin: string, slot: string) => `${plugin}:${slot}`
 
@@ -111,10 +116,10 @@ const platformHandlers: Record<string, Handler> = {
       appVersion: snapshot.appVersion,
       hostApiVersion: HOST_API_VERSION,
       locale: navigator.language,
-      protocols: {...HOST_CONTRACTS, 'standard-ui': PROTOCOL_VERSIONS['standard-ui'], ...(handlers['player.playList'] && handlers['player.getQueueEntries'] ? {'player.queue-entries': PROTOCOL_VERSIONS['player.queue-entries']} : {})},
+      protocols: {...HOST_CONTRACTS, 'standard-ui': PROTOCOL_VERSIONS['standard-ui'], 'standard-navigation': PROTOCOL_VERSIONS['standard-navigation'], ...(handlers['player.playList'] && handlers['player.getQueueEntries'] ? {'player.queue-entries': PROTOCOL_VERSIONS['player.queue-entries']} : {})},
       components: Object.keys(STANDARD_COMPONENTS),
       features: Object.keys(handlers).filter(key => !key.startsWith('$')),
-      capabilities: Object.fromEntries(capabilities),
+      capabilities: {...Object.fromEntries(capabilities), 'network.serve': networkServeCapability},
       limits: {fileChunkBytes: FILE_CHUNK_BYTES, audioDurationMs: 15000}
     }
   },
@@ -371,7 +376,7 @@ export function installExtensionHost() {
       return Boolean(snapshot && !snapshot.installed.some(row => row.package.id === plugin && row.enabled))
     },
     changed(selectedTheme, themeBackdrop) {
-      useDesktopExtensions.setState({selectedTheme, themeBackdrop})
+      useDesktopExtensions.setState({selectedTheme, themeBackdrop, themePaint: document.documentElement.dataset.themePaint?.split(' ')})
       const value = appearance()
       pluginEvent('workspace.appearanceChanged', () => value)
       void invoke('extension_view_appearance', {appearance: value}).catch(() => undefined)
@@ -549,7 +554,7 @@ export function installExtensionHost() {
     stopIconUpdates()
     icons.refresh()
     themes.stop()
-    useDesktopExtensions.setState({themeBackdrop: undefined})
+    useDesktopExtensions.setState({themeBackdrop: undefined, themePaint: undefined})
     permissionListeners.clear()
     downloadEvents.stop()
     refreshDownloadEvents = () => {}

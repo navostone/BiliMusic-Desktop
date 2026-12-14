@@ -3,7 +3,7 @@
   display:grid;place-items:center;width:36px;height:36px;min-height:36px;padding:0;
   border:0;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer;
 }
-.organizer-controls > button:hover { background:var(--panel-raised);color:var(--ink); }
+@media (hover: hover) and (pointer: fine) { .organizer-controls > button:hover { background:var(--material-panel, var(--panel-raised));color:var(--ink); } }
 .organizer-controls > button.organizer-done { color:var(--cyan); }
 .organizer-controls > button:disabled, [data-order-row] .order-drag-handle:disabled { opacity:.4;cursor:default; }
 .organizer-controls > button:focus, [data-order-row] .order-drag-handle:focus {
@@ -38,6 +38,3 @@
 [data-order-drop="after"][data-order-drop-axis="rtl"]::after { left:0;right:auto; }
 [data-order-drop="after"][data-order-drop-axis="x"]::after,
 [data-order-drop="before"][data-order-drop-axis="rtl"]::after { left:auto;right:0; }
-@media(max-width:960px) {
-  .library-list-toolbar-compact .organizer-controls > button { width:40px;height:40px;min-height:40px; }
-}

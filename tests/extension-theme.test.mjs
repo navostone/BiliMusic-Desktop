@@ -130,6 +130,8 @@ test('material variables follow mode and clear on reduction, theme replacement a
   assert.equal(root.dataset.themeMaterial, 'background chrome panel overlay')
   assert.equal(properties.get('--material-filter'), 'blur(32px) saturate(1.35)')
   assert.equal(properties.get('--material-chrome-filter'), 'blur(10px)')
+  assert.match(properties.get('--material-chrome-layer'), /^rgba/)
+  assert.match(properties.get('--material-reading-wash'), /^linear-gradient/)
   assert.match(properties.get('--material-veil'), /linear-gradient\(.+0\.76.+0\.68/)
   assert.equal(properties.has('--material-panel-filter'), false)
   root.dataset.theme = 'dark'
@@ -162,6 +164,7 @@ test('a deliberately transparent theme preserves text contrast over the worst po
     const extreme = {background: {shade: 0}, chrome: {opacity: 0}, panel: {opacity: 0}, overlay: {opacity: 0}}
     controller.apply({...candidate, theme: {...candidate.theme, document: {material: extreme}}}, false, true)
     assert.equal(controller.backdropSource, 'app')
+    assert.equal(properties.has('--material-chrome-layer'), false)
     for (const key of ['--extension-theme-app-shade', '--material-chrome', '--material-panel', '--material-overlay']) {
       const alpha = Number(properties.get(key).match(/, ([\d.]+)\)$/)[1])
       const background = mix(properties.get(key.endsWith('shade') ? '--base' : '--panel'), mode === 'dark' ? '#ffffff' : '#000000', alpha)
@@ -525,7 +528,7 @@ test('appearance only renders a plugin theme picker when installed theme declara
   for (const large of [false, true]) {
     const html = renderToStaticMarkup(createElement(PluginThemeSetting, {large}))
     assert.match(html, /插件主题/)
-    assert.match(html, /^<details class="[^"]+">(<summary )/)
+    assert.match(html, /^<details class="[^"]+" data-host-trusted="">(<summary )/)
     assert.equal(html.includes('large-setting-row'), large)
     assert.doesNotMatch(html, /<button|role="combobox"/)
     assert.match(html, /data-focus="settings-plugin-theme"/)
@@ -751,4 +754,29 @@ test('the themed canvas and toolbars use a continuous background during startup 
   assert.doesNotMatch(css, /\.playlist-sticky-toolbar\s*\{[^}]*position:\s*static/)
   const toolbar = await readFile('src/styles/list-toolbar.css', 'utf8')
   assert.match(toolbar, /\.playlist-sticky-toolbar[^{}]*\{[^}]*position:sticky;[^}]*background:var\(--playlist-toolbar-background,var\(--base\)\)/)
+})
+
+test('recipe replacement is atomic and reset removes all role and trusted tokens', async () => {
+  const {root, properties, document: doc} = bootFixture()
+  const theme = createExtensionTheme(root, doc)
+  const document = JSON.parse(await readFile('docs/plugin-platform/examples/material-glass.json', 'utf8'))
+  const selected = {...candidate, theme: {...candidate.theme, document}}
+  root.dataset.theme = 'light'
+  theme.apply(selected, false, 'android')
+  assert.equal(properties.get('--bm-surface-radius'), '20px')
+  assert.equal(properties.get('--trusted-accent'), themePalette({}, 'light').accent)
+  assert.match(root.dataset.themePaint, /row-selected/)
+  const invalid = {...candidate, version: '7.0.0', theme: {...candidate.theme, document: {bindings: {row: {position: 'fixed'}}}}}
+  assert.equal(theme.apply(invalid, false, 'standard'), false)
+  assert.equal(properties.get('--bm-surface-radius'), '20px')
+  theme.apply(selected, false, 'static')
+  assert.equal(theme.backdropSource, undefined)
+  assert.equal(properties.get('--bm-overlay-filter'), 'none')
+  theme.apply(selected, true, 'off')
+  assert.equal(root.dataset.themePaint, undefined)
+  assert.equal(
+    [...properties.keys()].some(k => k.startsWith('--bm-') || k.startsWith('--trusted-')),
+    false
+  )
+  theme.clear()
 })
